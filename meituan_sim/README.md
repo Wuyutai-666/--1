@@ -45,8 +45,8 @@ GET http://127.0.0.1:18080/health
 | 全局搜索 | `http://127.0.0.1:18080/search?q=面` |
 
 AI 对话固定在首页左侧目录栏下方，是首页的一部分，不是独立页面，也不使用浮动
-弹窗；移动端会自动放到首页内容区。`/api/chat` 调用 `nl2sql.NL2SQLAgent`，需要先
-启动 Ollama 和 `qwen2:7b-instruct`；旧的 `/chat` 地址会重定向到首页。
+弹窗；移动端会自动放到首页内容区。`/api/chat` 调用 `nl2sql.NL2SQLAgent`，
+通过硅基流动使用 `Qwen/Qwen3.6-35B-A3B`；旧的 `/chat` 地址会重定向到首页。
 前端提供个性化推荐、菜系筛选、店内搜索、购物车、下单、收藏、评分、
 不感兴趣、画像可视化与明确偏好在线编辑。
 所有交互都会写入 `user_events` / `order_history`，并复用 `TakeoutStorage`
@@ -63,9 +63,9 @@ AI 对话固定在首页左侧目录栏下方，是首页的一部分，不是�
 | GET | `/api/recommendations` | 个性化推荐 |
 | GET | `/api/profile` | 画像摘要、行为、订单 |
 | GET | `/api/search?q=面` | 商家与菜品搜索 |
-| GET | `/api/chat/status` | Ollama / 模型是否就绪 |
+| GET | `/api/chat/status` | 硅基流动连接与模型是否就绪 |
 | GET | `/api/chat/history?session_id=web-xxx` | 网页对话历史 |
-| POST | `/api/chat` | 发送消息并调用本地 AI |
+| POST | `/api/chat` | 发送消息并调用云端 AI |
 | POST | `/api/action` | 行为上报 / 下单 |
 | POST | `/api/preferences` | 明确偏好写入 / 删除 |
 

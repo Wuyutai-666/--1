@@ -44,7 +44,7 @@ if (-not $stopped) {
 
 Start-Sleep -Milliseconds 800
 if ($stopped) {
-    Write-Host "Ollama backend stopped (PID $stoppedId)."
+    Write-Host "Legacy local Ollama process stopped (PID $stoppedId)."
 } else {
-    Write-Host "Ollama backend is not running."
+    Write-Host "No local AI process is running. SiliconFlow runs in the cloud."
 }

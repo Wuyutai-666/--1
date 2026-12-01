@@ -13,15 +13,28 @@ from toolkit import (
     write_workspace_file,
 )
 
-load_dotenv()
-
 ROOT_DIR = Path(__file__).resolve().parent
+load_dotenv(ROOT_DIR / ".env")
 
 client = OpenAI(
-    base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
-    api_key=os.getenv("LLM_API_KEY") or os.getenv("LM_API_KEY") or "ollama"
+    base_url=(
+        os.getenv("LLM_BASE_URL", "https://api.siliconflow.cn/v1")
+        .strip()
+        .rstrip("/")
+    ),
+    api_key=(
+        os.getenv("LLM_API_KEY")
+        or os.getenv("SILICONFLOW_API_KEY")
+        or os.getenv("LM_API_KEY")
+        or "missing-api-key"
+    ).strip(),
+    timeout=120,
+    max_retries=2,
 )
-MODEL = os.getenv("MODEL_NAME", "qwen2:7b-instruct")
+MODEL = os.getenv(
+    "MODEL_NAME",
+    "Qwen/Qwen3.6-35B-A3B",
+).strip() or "Qwen/Qwen3.6-35B-A3B"
 
 def calculator(expr: str) -> str:
     return safe_calculator(expr)

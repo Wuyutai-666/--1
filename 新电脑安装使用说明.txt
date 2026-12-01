@@ -1,11 +1,10 @@
-在另一台电脑运行这个项目，需要准备 Python、Ollama、模型、依赖和配置文件。当前项目的 `venv` 绝对不能直接复制，因为里面记录了本机 Python 的绝对路径。
+在另一台电脑运行这个项目，需要准备 Python、依赖、硅基流动 API Key 和配置文件。当前项目的 `venv` 绝对不能直接复制，因为里面记录了本机 Python 的绝对路径。
 
 **1. 必须安装的软件**
 
 - Python `3.12.x`
-- Ollama
-- 推荐 16 GB 以上内存
-- 使用 CPU 可以运行，但有 8 GB 以上显存会明显更快
+- 硅基流动账号和 API Key
+- 可访问 `https://api.siliconflow.cn`
 - 不需要安装 MySQL，项目使用 SQLite
 
 安装 Python 后确认：
@@ -14,26 +13,15 @@
 python --version
 ```
 
-**2. 安装 Ollama 和模型**
+**2. 准备硅基流动模型**
 
-安装 Ollama，然后执行：
-
-```powershell
-ollama pull qwen2:7b-instruct
-ollama list
-```
-
-必须能看到：
+登录硅基流动控制台创建 API Key，并确认账号可使用：
 
 ```text
-qwen2:7b-instruct
+Qwen/Qwen3.6-35B-A3B
 ```
 
-确认接口正常：
-
-```powershell
-Invoke-RestMethod http://localhost:11434/api/tags
-```
+模型运行在云端，不需要安装 Ollama，也不需要下载模型文件。
 
 **3. 复制项目文件**
 
@@ -112,9 +100,9 @@ pip install -r requirements.txt
 在新电脑创建：
 
 ```env
-LLM_API_KEY="ollama"
-LLM_BASE_URL="http://localhost:11434/v1"
-MODEL_NAME="qwen2:7b-instruct"
+LLM_API_KEY="sk-your-siliconflow-api-key"
+LLM_BASE_URL="https://api.siliconflow.cn/v1"
+MODEL_NAME="Qwen/Qwen3.6-35B-A3B"
 
 MEITUAN_DEVELOPER_ID="108999"
 MEITUAN_SIGN_KEY="test-sign-key"
@@ -133,7 +121,7 @@ NL2SQL_SESSION_ID="default"
 
 **6. 启动顺序**
 
-如果只运行网页前端和模拟端，不需要启动 Ollama，直接启动模拟端即可：
+网页和 AI 共用同一个 Python 服务，直接启动模拟端即可：
 
 ```powershell
 cd D:\my_agent
@@ -155,7 +143,7 @@ AI 对话直接嵌在首页左侧目录栏下方，打开首页就能输入，�
 前端由 Python 服务直接托管，不需要安装 Node.js，也不需要 `npm install`。
 在 Windows 上也可以直接双击项目根目录的 `启动后端.bat`，详见 `本地部署说明.md`。
 
-需要运行 `nl2sql.py` 的 AI 对话时，先启动 Ollama，再打开另一个终端：
+需要运行 `nl2sql.py` 命令行 AI 对话时，打开另一个终端：
 
 ```powershell
 cd D:\my_agent
@@ -165,21 +153,20 @@ cd D:\my_agent
 Windows 上也可以直接双击：
 
 ```text
-启动全部后端.bat     启动网页 + Ollama
-启动AI对话.bat       启动 Ollama 并进入对话
-拉取AI模型.bat       新机器首次下载 qwen2:7b-instruct（约 4.1 GB）
-查看AI状态.bat       检查 Ollama、模型、网页状态
+启动全部后端.bat     启动网页并检查硅基流动模型
+启动AI对话.bat       检查云端模型并进入对话
+拉取AI模型.bat       检查云端模型访问权限（无需下载）
+查看AI状态.bat       检查硅基流动模型和网页状态
 ```
 
-交付压缩包不包含 4.1 GB 模型文件；新机器第一次使用 AI 对话前，先双击
-`拉取AI模型.bat`。当前这台电脑已经下载完成，不需要重复下载。
+AI 模型由硅基流动托管，不占用本机显存；运行期间需要能够访问互联网。
 
 **7. 启动检查**
 
 依次检查：
 
 ```powershell
-ollama list
+.\venv\Scripts\python.exe -c "from nl2sql import CLIENT, MODEL; print(MODEL); print(CLIENT.base_url)"
 .\venv\Scripts\python.exe .\data\init_db.py
 .\venv\Scripts\python.exe .\data\verify_db.py
 .\venv\Scripts\python.exe .\profile_cli.py show
@@ -191,4 +178,4 @@ ollama list
 - 只在 `localhost` 使用时，不需要开放防火墙端口。
 - 如果其他电脑访问模拟端，需将服务改为监听 `0.0.0.0`，并配置防火墙放行 `18080`。
 - 真实美团环境需要替换 `MEITUAN_DEVELOPER_ID`、`MEITUAN_SIGN_KEY` 和 `MEITUAN_APP_AUTH_TOKEN`，当前使用的是模拟凭据。
-- 运行阶段完全使用本地 Ollama，不依赖互联网；安装依赖和下载模型时需要网络。
+- AI 对话运行阶段需要访问硅基流动；网页、推荐和画像功能仍可离线使用。

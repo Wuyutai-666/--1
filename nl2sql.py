@@ -40,10 +40,25 @@ SUMMARY_KEEP_LAST = 6
 
 load_dotenv(ROOT_DIR / ".env")
 
-MODEL = os.getenv("MODEL_NAME", "qwen2:7b-instruct")
+DEFAULT_LLM_BASE_URL = "https://api.siliconflow.cn/v1"
+DEFAULT_MODEL_NAME = "Qwen/Qwen3.6-35B-A3B"
+
+MODEL = os.getenv("MODEL_NAME", DEFAULT_MODEL_NAME).strip() or DEFAULT_MODEL_NAME
+LLM_BASE_URL = (
+    os.getenv("LLM_BASE_URL", DEFAULT_LLM_BASE_URL).strip().rstrip("/")
+    or DEFAULT_LLM_BASE_URL
+)
+LLM_API_KEY = (
+    os.getenv("LLM_API_KEY")
+    or os.getenv("SILICONFLOW_API_KEY")
+    or os.getenv("LM_API_KEY")
+    or ""
+).strip()
 CLIENT = OpenAI(
-    base_url=os.getenv("LLM_BASE_URL", "http://localhost:11434/v1"),
-    api_key=os.getenv("LLM_API_KEY") or os.getenv("LM_API_KEY") or "ollama",
+    base_url=LLM_BASE_URL,
+    api_key=LLM_API_KEY or "missing-api-key",
+    timeout=120,
+    max_retries=2,
 )
 
 FORBIDDEN_SQL = re.compile(
@@ -1451,7 +1466,7 @@ class NL2SQLAgent:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="使用本地模型查询、记忆和推荐外卖"
+        description="使用硅基流动模型查询、记忆和推荐外卖"
     )
     parser.add_argument(
         "question",

@@ -1252,7 +1252,11 @@
     }
     return `<span class="chat-status off" id="chatStatus">${icon(
       "info"
-    )}${status.ollama ? "模型未就绪" : "Ollama 未启动"}</span>`;
+    )}${
+      status.reachable
+        ? "模型未就绪"
+        : `${status.providerName || "模型服务"}连接失败`
+    }</span>`;
   }
 
   function chatWelcomeHtml() {
@@ -1342,7 +1346,7 @@
         <div class="chat-bubble chat-error">
           <strong>这次没有回答成功</strong>
           <p>${esc(message)}</p>
-          <p class="chat-error-hint">先双击“查看AI状态.bat”确认 Ollama 与模型正常，再重试。</p>
+          <p class="chat-error-hint">先双击“查看AI状态.bat”确认硅基流动 API Key、模型和网络正常，再重试。</p>
         </div>
       </div>`
     );
@@ -1372,7 +1376,7 @@
         "afterbegin",
         `<div class="chat-alert">
           ${icon("info")}
-          <span>AI 后端还没有就绪，请先双击“启动AI后端.bat”，然后点这里重新检查。</span>
+          <span>AI 模型服务还没有就绪，请检查 .env 中的硅基流动 API Key、模型名称和网络连接，然后点这里重新检查。</span>
           <button class="btn btn-ghost btn-sm" data-action="chat-check">重新检查</button>
         </div>`
       );
@@ -1384,7 +1388,12 @@
     try {
       state.chatStatus = await api("/api/chat/status");
     } catch (error) {
-      state.chatStatus = { ollama: false, ready: false, models: [] };
+      state.chatStatus = {
+        providerName: "模型服务",
+        reachable: false,
+        ready: false,
+        models: [],
+      };
     }
     const current = $("#chatStatus");
     if (current) {
@@ -2678,9 +2687,9 @@
         if (status.ready) {
           const alert = $(".chat-alert");
           if (alert) alert.remove();
-          toast("AI 后端已就绪");
+          toast("AI 模型服务已就绪");
         } else {
-          toast("仍未就绪，请双击 查看AI状态.bat 检查", "error");
+          toast("仍未就绪，请检查 .env 配置和网络连接", "error");
         }
         break;
       }

@@ -44,9 +44,15 @@ if ($existing) {
     exit 1
 }
 
-$python = (Get-Command python -ErrorAction SilentlyContinue).Source
+$pythonCandidates = @(
+    (Join-Path $root "venv\Scripts\python.exe"),
+    (Join-Path $root ".venv\Scripts\python.exe"),
+    (Get-Command python -ErrorAction SilentlyContinue).Source
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+
+$python = $pythonCandidates | Select-Object -First 1
 if (-not $python) {
-    Write-Host "Python was not found in PATH. Install Python 3.12+ and try again."
+    Write-Host "Python was not found. Create the project venv or install Python 3.12+."
     exit 1
 }
 

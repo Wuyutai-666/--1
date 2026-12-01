@@ -36,6 +36,31 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_DB_PATH = ROOT_DIR / "data" / "agent.db"
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
+
+def load_env_file(path: Path) -> None:
+    """让直接运行 python -m 时也能读取项目 .env。"""
+    if not path.is_file():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip()
+        value = value.strip()
+        if (
+            len(value) >= 2
+            and value[0] == value[-1]
+            and value[0] in ('"', "'")
+        ):
+            value = value[1:-1]
+        if name:
+            os.environ.setdefault(name, value)
+
+
+load_env_file(ROOT_DIR / ".env")
+
+
 STATIC_MIME_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -685,42 +710,95 @@ class MeituanRequestHandler(BaseHTTPRequestHandler):
             raise ValueError("会话 ID 不合法")
         return text
 
-    def _ollama_status(self) -> dict[str, Any]:
-        model = os.getenv("MODEL_NAME", "qwen2:7b-instruct")
+    def _llm_status(self) -> dict[str, Any]:
+        base_url = (
+            os.getenv(
+                "LLM_BASE_URL",
+                "https://api.siliconflow.cn/v1",
+            )
+            .strip()
+            .rstrip("/")
+        )
+        model = (
+            os.getenv(
+                "MODEL_NAME",
+                "Qwen/Qwen3.6-35B-A3B",
+            ).strip()
+            or "Qwen/Qwen3.6-35B-A3B"
+        )
+        api_key = (
+            os.getenv("LLM_API_KEY")
+            or os.getenv("SILICONFLOW_API_KEY")
+            or os.getenv("LM_API_KEY")
+            or ""
+        ).strip()
+        provider = (
+            "siliconflow"
+            if "siliconflow.cn" in base_url
+            else "openai-compatible"
+        )
+        provider_name = (
+            "硅基流动"
+            if provider == "siliconflow"
+            else "模型服务"
+        )
+        status: dict[str, Any] = {
+            "provider": provider,
+            "providerName": provider_name,
+            "configured": bool(api_key),
+            "reachable": False,
+            "ready": False,
+            "model": model,
+            "models": [],
+        }
+        if not api_key:
+            status["error"] = "未配置 LLM_API_KEY"
+            return status
+
         try:
+            request = urllib.request.Request(
+                f"{base_url}/models",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Accept": "application/json",
+                },
+            )
             with urllib.request.urlopen(
-                "http://127.0.0.1:11434/api/tags",
-                timeout=2,
+                request,
+                timeout=8,
             ) as response:
                 payload = json.loads(
                     response.read().decode("utf-8")
                 )
+            items = payload.get("data") or payload.get("models") or []
             names = [
-                str(item.get("name") or "")
-                for item in payload.get("models", [])
+                str(item.get("id") or item.get("name") or "")
+                for item in items
                 if isinstance(item, dict)
             ]
-            ready = any(
-                name == model or name.startswith(f"{model}:")
-                for name in names
+            status.update(
+                {
+                    "reachable": True,
+                    "ready": model in names,
+                    "models": names,
+                }
             )
-            return {
-                "ollama": True,
-                "ready": ready,
-                "model": model,
-                "models": names,
-            }
+            if model not in names:
+                status["error"] = f"当前账号不可用模型：{model}"
+            return status
+        except urllib.error.HTTPError as exc:
+            status["httpStatus"] = exc.code
+            if exc.code in (401, 403):
+                status["error"] = "API Key 无效或没有模型访问权限"
+            else:
+                status["error"] = f"模型服务返回 HTTP {exc.code}"
+            return status
         except Exception as exc:
-            return {
-                "ollama": False,
-                "ready": False,
-                "model": model,
-                "models": [],
-                "error": str(exc),
-            }
+            status["error"] = str(exc)
+            return status
 
     def _api_chat_status(self) -> None:
-        self._send_json(200, self._ollama_status())
+        self._send_json(200, self._llm_status())
 
     def _api_chat_history(self, query_string: str) -> None:
         params = parse_qs(query_string)
@@ -755,17 +833,22 @@ class MeituanRequestHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": str(exc)})
             return
 
-        status = self._ollama_status()
+        status = self._llm_status()
         if not status["ready"]:
-            if not status["ollama"]:
+            if not status["configured"]:
                 error = (
-                    "AI 后端未启动。请先双击“启动AI后端.bat”，"
-                    "然后再试一次。"
+                    "未配置硅基流动 API Key。请在 .env 中填写 "
+                    "LLM_API_KEY 后重启后端。"
+                )
+            elif not status["reachable"]:
+                error = (
+                    "无法连接硅基流动模型服务。请检查网络和 "
+                    "LLM_BASE_URL 配置。"
                 )
             else:
                 error = (
-                    f"模型 {status['model']} 未就绪。"
-                    "请双击“拉取AI模型.bat”完成下载。"
+                    f"当前账号无法使用模型 {status['model']}。"
+                    "请检查模型名称和硅基流动账号权限。"
                 )
             self._send_json(
                 503,
@@ -816,15 +899,16 @@ class MeituanRequestHandler(BaseHTTPRequestHandler):
                 for item in (
                     "connection",
                     "connect",
-                    "11434",
                     "refused",
                     "timed out",
                     "timeout",
+                    "401",
+                    "403",
                 )
             ):
                 message = (
-                    "连接本地模型失败。请检查 Ollama 是否运行："
-                    "双击“查看AI状态.bat”，或重新启动 AI 后端。"
+                    "连接硅基流动模型服务失败。请检查网络、"
+                    "LLM_BASE_URL 和 LLM_API_KEY 配置。"
                 )
                 code = 503
             else:
